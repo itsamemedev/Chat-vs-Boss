@@ -71,6 +71,35 @@ DATABASE_URL=mysql+pymysql://user:pass@localhost:3306/chat_vs_boss?charset=utf8m
 
 `alembic upgrade head && python -m app.initdb --seed-only`.
 
+## Phase 3 — Engine (headless Simulation)
+
+Deterministische, DB-freie Game-Engine ueber den Event-Bus: automatische Klassen-/
+Stat-Vergabe, XP/Level-Ups (mit Chat-Anti-Spam), Status-Effekte (DoT/Stacking/
+Immunitaet), Combat, Combo, Boss-KI mit Phasen/Enrage/Eskalation, Festungs-HP und
+MVP. Keine neuen Abhaengigkeiten (reines Python).
+
+### Balancing-Simulation
+
+```bash
+python -m game.simulation --rounds 200 --sweep
+```
+
+Erzeugt virtuelle Zuschauer, treibt Joins/Chat/Gifts (seeded, reproduzierbar) und
+faehrt viele Runden ohne Echtzeit. `--sweep` vergleicht toten / mittleren / aktiven
+Chat.
+
+**Design-Entscheidung (Verfeinerung ggue. Konzept E):** Boss-HP skaliert
+selbstnormalisierend an der Team-DPS auf eine Ziel-Clear-Zeit (statt an der
+Level-Summe) — kein Runaway bei viralen Streams. **Win = Festung ueberlebt die
+5 Minuten; Loss = Festung faellt.** Boss-Kills eskalieren (staerkerer Boss in der
+Restzeit) und erhoehen den Score.
+
+**Offener Balancing-Punkt (fuer Phase 32):** Der Simulator zeigt aktuell einen
+scharfen Aktivitaets-Schwellenwert (fast binaeres Win/Loss) und sehr grosse
+absolute Boss-HP, gegen die DoT-Debuffs kaum ins Gewicht fallen. Das ist ein
+bewusst offener Punkt — die dedizierte Balancing-Phase glaettet die Kurve und
+skaliert Debuffs mit.
+
 ## Struktur (waechst mit den Phasen)
 
 ```
@@ -85,8 +114,20 @@ app/
   seed.py            # Referenzdaten (Klassen, Settings) — idempotent
   initdb.py          # CLI: migrate + seed
   main.py            # Einstiegspunkt / Verdrahtung
+game/
+  defaults.py        # Klassendaten + Settings (aus BalanceConfig abgeleitet)
+  balance.py         # BalanceConfig — kanonische Gameplay-Konstanten
+  classes.py         # Klassen laden, Stats ableiten
+  skills.py          # Skill-Freischaltung nach Level
+  players.py         # Registry: Klassenvergabe, XP/Level, Anti-Spam
+  effects.py         # Status-Effekte (Buffs/Debuffs, DoT, Stacking)
+  combat.py          # Combat-Mathematik (Mitigation, Crit-Erwartung)
+  boss.py            # Laufzeit-Boss + KI
+  round.py           # Rundenzustand (Timer, Phasen, Combo, Festung)
+  engine.py          # Orchestrierung (Tick-Loop, Kampf, Eskalation, MVP)
+  simulation.py      # Headless-Balancing-Simulation
 alembic/             # Migrationen
 tests/               # pytest
 ```
 
-Spaetere Phasen ergaenzen `game/`, `tiktok/`, `render/`, `dashboard/`.
+Spaetere Phasen ergaenzen `tiktok/`, `render/`, `dashboard/`.
