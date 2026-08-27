@@ -53,6 +53,12 @@ class BalanceConfig:
     dps_coef: float = 0.55            # Passiv-DPS-Faktor der "Armee"
     armor_constant: float = 100.0     # Mitigation = C / (C + defense)
     gift_damage_exp: float = 0.7      # generischer Gift-Burst: base * value^exp
+    gift_damage_base: float = 25.0    # Basisschaden vor Wert-Skalierung
+    gift_damage_cap: float = 6000.0   # Schadenskappe pro Gift-Event
+
+    # --- Team-Buffs / Combo-Trigger ---
+    combo_teambuff_at: int = 25       # Combo-Schwelle -> Team-Buff
+    combo_teambuff_id: str = "team_berserker"
 
     # --- XP / Level ---
     xp_curve_factor: float = 60.0     # xp(L) = factor * L^exp  (fuer L -> L+1)

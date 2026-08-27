@@ -89,7 +89,11 @@ def settings_rows(balance: BalanceConfig | None = None) -> list[dict]:
         ("xp.mvp", b.xp_mvp, "XP fuer MVP"),
         ("combo.window_sec", b.combo_window_sec, "Combo-Fenster"),
         ("combo.milestones", combo_milestones, "Combo -> Team-Damage-Multiplikator"),
+        ("gift.damage_base", b.gift_damage_base, "Gift-Grundschaden"),
         ("gift.damage_exp", b.gift_damage_exp, "dmg = base * coin_value^exp"),
+        ("gift.damage_cap", b.gift_damage_cap, "Schadenskappe pro Gift-Event"),
+        ("combo.teambuff_at", b.combo_teambuff_at, "Combo-Schwelle -> Team-Buff"),
+        ("combo.teambuff_id", b.combo_teambuff_id, "Team-Buff bei Combo-Schwelle"),
         ("class.balance_soft_cap", b.class_soft_cap, "Max. Klassenanteil am Roster"),
     ]
     return [{"key": k, "value": v, "description": d} for k, v, d in rows]

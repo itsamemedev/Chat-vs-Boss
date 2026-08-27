@@ -35,11 +35,11 @@ from game.balance import BalanceConfig
 from game.boss import BossAI, RuntimeBoss, make_boss
 from game.combat import mitigation, player_dps
 from game.effects import DEFAULT_EFFECTS
+from game.gifts import GiftCatalog
 from game.players import PlayerRegistry, RuntimePlayer
 from game.round import RuntimeRound
 
 _CHAT_BURST_COEF = 2.5     # Chat-Interaktion -> Sofortschaden (in "Treffern")
-_GIFT_BURST_BASE = 20.0    # Basis fuer generischen Gift-Burst (Phase-4-Detail folgt)
 _AI_DECISION_INTERVAL = 5.0
 _MAX_TIER = 4
 
@@ -59,11 +59,13 @@ class RoundSummary:
 class GameEngine:
     def __init__(self, bus: EventBus, balance: BalanceConfig | None = None,
                  registry: PlayerRegistry | None = None,
+                 catalog: "GiftCatalog | None" = None,
                  logger: logging.Logger | None = None):
         self.bus = bus
         self.balance = balance or BalanceConfig()
         self.registry = registry or PlayerRegistry(self.balance)
         self.ai = BossAI(self.balance)
+        self.catalog = catalog or GiftCatalog(self.balance)
         self.log = logger or logging.getLogger("engine")
 
         self.now: float = 0.0
@@ -89,20 +91,45 @@ class GameEngine:
         if self.round and not self.round.finished:
             burst = self._expected_hit(player) * _CHAT_BURST_COEF
             self._apply_player_burst(player, burst)
-            self.round.combo.register(self.now, self.balance.combo_window_sec)
-            player.round_combo_hits += 1
+            self._register_combo(player)
 
     async def on_gift(self, event: GiftReceivedEvent) -> None:
-        # Phase 3: generischer, gedaempfter Burst nach Coin-Wert. Die volle
-        # DB-getriebene Gift->Aktion-Zuordnung folgt in Phase 4.
+        # DB-getriebene Gift->Aktion-Zuordnung via GiftCatalog. Wert -> Aktion,
+        # Schaden gedaempft (base * value^exp, gedeckelt). Rose/Kleinst -> Energie
+        # + Combo; grosse Gifts -> Team-Buff; sehr grosse -> Ultimate.
         player, _ = self.registry.get_or_create(event.user_id, event.username)
-        value = max(1, event.coin_value) * max(1, event.repeat_count)
-        burst = _GIFT_BURST_BASE * (value ** self.balance.gift_damage_exp) \
-            if hasattr(self.balance, "gift_damage_exp") else _GIFT_BURST_BASE
-        if self.round and not self.round.finished:
-            self._apply_player_burst(player, burst)
-            self.round.combo.register(self.now, self.balance.combo_window_sec)
-            player.round_combo_hits += 1
+        resolved = self.catalog.resolve(event.gift_id, event.coin_value,
+                                        event.repeat_count)
+        player.stats.energy += resolved.energy
+        if resolved.xp:
+            await self._award(player, resolved.xp)
+
+        rnd = self.round
+        if rnd is None or rnd.finished:
+            return
+
+        if resolved.damage > 0:
+            self._apply_player_burst(player, resolved.damage)
+        if resolved.debuff_id and resolved.debuff_id in DEFAULT_EFFECTS:
+            rnd.boss.effects.apply(DEFAULT_EFFECTS[resolved.debuff_id])
+            player.round_debuff += resolved.damage or 1.0
+        if resolved.team_buff_id and resolved.team_buff_id in DEFAULT_EFFECTS:
+            rnd.team_effects.apply(DEFAULT_EFFECTS[resolved.team_buff_id])
+            player.round_support += 1.0
+        self._register_combo(player)
+
+    def _register_combo(self, player: RuntimePlayer) -> None:
+        """Combo hochzaehlen und ggf. einen Team-Buff bei Meilenstein ausloesen."""
+        rnd = self.round
+        if rnd is None:
+            return
+        rnd.combo.register(self.now, self.balance.combo_window_sec)
+        player.round_combo_hits += 1
+        buff_id = self.balance.combo_teambuff_id
+        if (rnd.combo.count >= self.balance.combo_teambuff_at
+                and buff_id not in rnd.team_effects
+                and buff_id in DEFAULT_EFFECTS):
+            rnd.team_effects.apply(DEFAULT_EFFECTS[buff_id])
 
     # === Rundensteuerung ======================================================
 
@@ -201,8 +228,10 @@ class GameEngine:
                     * fort_mit * rnd.fortress_damage_multiplier())
         rnd.fortress_hp -= fort_dmg
 
-        # Team-Buff-Effekte altern lassen.
-        rnd.team_effects.tick(dt)
+        # Team-Buff-Effekte altern lassen; negativer DoT = Festungs-Heilung.
+        team_net = rnd.team_effects.tick(dt)
+        if team_net < 0:
+            rnd.fortress_hp = min(rnd.fortress_hp_max, rnd.fortress_hp - team_net)
 
     async def _check_end(self, rnd: RuntimeRound) -> RoundSummary | None:
         boss = rnd.boss
@@ -236,12 +265,13 @@ class GameEngine:
         win = rnd.result == "win"
 
         mvp = max(present, key=lambda p: p.round_damage, default=None)
+        xp_mult = 1.0 + rnd.team_effects.additive("xp_mult")  # Gold Rush
         for p in present:
             xp = self.balance.xp_round_played
             if win:
                 xp += self.balance.xp_win
             xp += round(self.balance.xp_per_damage_coef * math.log10(1 + p.round_damage))
-            await self._award(p, xp)
+            await self._award(p, round(xp * xp_mult))
         if mvp is not None:
             await self._award(mvp, self.balance.xp_mvp)
 
@@ -271,7 +301,8 @@ class GameEngine:
         rnd = self.round
         assert rnd is not None
         mit = mitigation(rnd.boss.effective_defense(), self.balance.armor_constant)
-        dmg = raw * mit * rnd.combo_multiplier() * rnd.boss.incoming_multiplier()
+        dmg = (raw * mit * rnd.combo_multiplier() * rnd.team_damage_multiplier()
+               * rnd.boss.incoming_multiplier())
         dealt = rnd.boss.take_damage(dmg)
         player.round_damage += dealt
 

@@ -100,6 +100,24 @@ absolute Boss-HP, gegen die DoT-Debuffs kaum ins Gewicht fallen. Das ist ein
 bewusst offener Punkt — die dedizierte Balancing-Phase glaettet die Kurve und
 skaliert Debuffs mit.
 
+## Phase 4 — Gift-, Combo- & Team-System
+
+Vollstaendig an die Engine angebunden, keine neuen Abhaengigkeiten.
+
+* **Gift -> Aktion** (nicht Wert 1:1 Schaden): `game/gifts.py` mit Tier-Regeln nach
+  Coin-Wert (Rose->Energie/Combo, klein->Angriff, selten->Debuff, gross->Team-Buff,
+  sehr gross->Ultimate). Schaden gedaempft (`base * value^0.7`, gedeckelt). Unbekannte
+  Gifts fallen auf Tier-Regeln zurueck; spezifische Gifts kommen als DB-Overrides
+  (`GiftCatalog.from_db`) — echte TikTok-IDs ab Phase 5.
+* **Team-Buffs**: Berserker (+Team-Schaden), Shield (-Festungs-Schaden), Healing
+  (Festungs-Heilung), Gold Rush (+XP am Rundenende), Inferno (+Team-Schaden). Ausgeloest
+  durch grosse Gifts **und** durch Combo-Meilensteine (Schwelle konfigurierbar).
+* **Combo** verstaerkt jetzt alle Schadensquellen (Chat-Burst, Gift-Burst, Passiv-DPS)
+  und triggert bei Erreichen der Schwelle einen Team-Buff — so bleiben kostenlose
+  Zuschauer ueber Chat/Combo relevant.
+* DB konsistent: `status_effects` (aus dem Engine-Katalog) und Platzhalter-`gifts`
+  werden mitgeseedet.
+
 ## Struktur (waechst mit den Phasen)
 
 ```
@@ -121,6 +139,7 @@ game/
   skills.py          # Skill-Freischaltung nach Level
   players.py         # Registry: Klassenvergabe, XP/Level, Anti-Spam
   effects.py         # Status-Effekte (Buffs/Debuffs, DoT, Stacking)
+  gifts.py           # Gift-Katalog: Tier-Regeln + DB-Overrides, gedaempft
   combat.py          # Combat-Mathematik (Mitigation, Crit-Erwartung)
   boss.py            # Laufzeit-Boss + KI
   round.py           # Rundenzustand (Timer, Phasen, Combo, Festung)

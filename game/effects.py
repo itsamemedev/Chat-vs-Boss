@@ -157,4 +157,12 @@ DEFAULT_EFFECTS: dict[str, EffectDef] = {
     "team_shield": EffectDef("team_shield", "Shield", "buff",
                              modifiers={"fortress_dmg_taken": -0.30},
                              stacking_policy="refresh", duration=15.0),
+    "team_healing": EffectDef("team_healing", "Healing", "buff", dot_per_tick=-40,
+                              stacking_policy="refresh", duration=10.0, tick_interval=1.0),
+    "team_gold_rush": EffectDef("team_gold_rush", "Gold Rush", "buff",
+                                modifiers={"xp_mult": 0.5}, stacking_policy="refresh",
+                                duration=30.0),
+    "team_inferno": EffectDef("team_inferno", "Inferno", "buff",
+                              modifiers={"team_dmg": 0.40}, stacking_policy="refresh",
+                              duration=12.0),
 }
