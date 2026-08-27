@@ -118,6 +118,31 @@ Vollstaendig an die Engine angebunden, keine neuen Abhaengigkeiten.
 * DB konsistent: `status_effects` (aus dem Engine-Katalog) und Platzhalter-`gifts`
   werden mitgeseedet.
 
+## Phase 5 — TikTok-Listener
+
+Uebersetzt echte TikTok-LIVE-Events in unsere internen Events, mit robustem
+Reconnect. Nutzt **TikTokLive 7.x** (verifiziert gegen die echte API).
+
+* `tiktok/events.py` — reine, duck-typed Uebersetzung (kein TikTokLive-Import,
+  netzwerkfrei testbar). Streakable Gifts werden nur beim Streak-Ende gezaehlt.
+* `tiktok/source.py` — `EventSource`-Abstraktion + `ScriptedEventSource`
+  (God-Mode/Tests/Replays). Die Engine kennt die Quelle nie -> austauschbar.
+* `tiktok/listener.py` — `TikTokListener` mit Reconnect (exponentielles Backoff +
+  Jitter), Exception-Isolation (ein kaputtes Event crasht nichts), Sign-Key via
+  `SIGN_API_KEY`. Client/Event-Klassen sind injizierbar -> Tests ohne Netzwerk.
+
+### Live-Betrieb
+
+```bash
+# .env: TIKTOK_UNIQUE_ID=@deinaccount  und  EULER_API_KEY=<euler-sign-key>
+python -m tiktok.listener
+```
+
+**Realitaets-Check (siehe CONCEPT.md, Abschnitt L):** TikTokLive ist ein
+Reverse-Engineering-Projekt, haengt am Euler-Stream-Sign-Server und kann bei
+TikTok-Protokollaenderungen brechen. Die Simulation (`game/simulation.py`) und
+`ScriptedEventSource` sind vollwertige Ersatzquellen.
+
 ## Struktur (waechst mit den Phasen)
 
 ```
@@ -145,8 +170,12 @@ game/
   round.py           # Rundenzustand (Timer, Phasen, Combo, Festung)
   engine.py          # Orchestrierung (Tick-Loop, Kampf, Eskalation, MVP)
   simulation.py      # Headless-Balancing-Simulation
+tiktok/
+  events.py          # Uebersetzung TikTokLive-Events -> interne Events
+  source.py          # EventSource-Abstraktion + ScriptedEventSource
+  listener.py        # TikTokListener mit Reconnect (TikTokLive 7.x)
 alembic/             # Migrationen
 tests/               # pytest
 ```
 
-Spaetere Phasen ergaenzen `tiktok/`, `render/`, `dashboard/`.
+Spaetere Phasen ergaenzen `render/`, `dashboard/`.
