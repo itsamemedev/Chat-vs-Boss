@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}God-Mode{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block content %}
+<h2>▚ God-Mode / Test</h2>
+<div class="panel" style="color:var(--dim)">
+  Status:
+  {% if snap.active %}Runde #{{ snap.round_id }} — {{ snap.phase }} — {{ snap.time_remaining }}s
+    — Boss {{ snap.boss.name }} {{ snap.boss.hp_pct }}%{% else %}keine aktive Runde{% endif %}
+</div>
+
+<div class="panel">
+  <h2 style="font-size:15px">Runde &amp; Boss</h2>
+  <form class="inline" method="post" action="{{ url_for('routes.test_round_start') }}">{{ csrf() }}<button>Runde starten</button></form>
+  <form class="inline" method="post" action="{{ url_for('routes.test_round_stop') }}">{{ csrf() }}
+    <select name="result"><option value="win">win</option><option value="loss">loss</option></select>
+    <button class="danger">Runde beenden</button></form>
+  <form class="inline" method="post" action="{{ url_for('routes.test_boss_kill') }}">{{ csrf() }}<button class="danger">Boss toeten</button></form>
+  <form class="inline" method="post" action="{{ url_for('routes.test_boss_spawn') }}">{{ csrf() }}
+    Tier <input name="tier" value="3" size="2"><button>Boss spawnen</button></form>
+</div>
+
+<div class="panel">
+  <h2 style="font-size:15px">Spieler &amp; Gifts</h2>
+  <form class="inline" method="post" action="{{ url_for('routes.test_player_create') }}">{{ csrf() }}
+    <input name="username" placeholder="Name (optional)"><button>Spieler erzeugen</button></form>
+  <form class="inline" method="post" action="{{ url_for('routes.test_gift') }}">{{ csrf() }}
+    Coins <input name="coin_value" value="30" size="4"><button>Gift simulieren</button></form>
+  <form class="inline" method="post" action="{{ url_for('routes.test_xp') }}">{{ csrf() }}
+    User <input name="user_id" size="10"> XP <input name="amount" value="500" size="5"><button>XP geben</button></form>
+</div>
+
+<div class="panel">
+  <h2 style="font-size:15px">Buffs / Debuffs</h2>
+  <form class="inline" method="post" action="{{ url_for('routes.test_effect') }}">{{ csrf() }}
+    <select name="effect_id">
+      {% for eid, kind in effects %}<option value="{{ eid }}">{{ eid }} ({{ kind }})</option>{% endfor %}
+    </select>
+    <select name="target"><option value="boss">auf Boss</option><option value="team">auf Team</option></select>
+    <button>Effekt anwenden</button></form>
+</div>
+{% endblock %}

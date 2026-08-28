@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h2>▚ {{ title }}</h2>
+{% if note %}<div class="panel" style="color:var(--dim)">{{ note }}</div>{% endif %}
+<div class="panel">
+  {% if rows %}
+  <table>
+    <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:var(--dim)">Keine Eintraege.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -290,6 +290,14 @@ class GameEngine:
                       players=summary.active_players))
         return summary
 
+    async def force_end(self, result: str = "loss") -> "RoundSummary | None":
+        """God-Mode: laufende Runde sofort mit gegebenem Ergebnis beenden."""
+        rnd = self.round
+        if rnd is None or rnd.finished:
+            return None
+        rnd.result = result if result in ("win", "loss") else "loss"
+        return await self._resolve(rnd)
+
     # === Hilfen ===============================================================
 
     def _expected_hit(self, player: RuntimePlayer) -> float:

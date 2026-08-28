@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Live{% endblock %}
+{% block content %}
+<h2>▚ Live-Arena</h2>
+<div class="grid2">
+  <div>
+    <div class="panel">
+      <div class="kpi">
+        <div class="box"><div class="v" id="k-time">–</div><div class="l">Zeit</div></div>
+        <div class="box"><div class="v" id="k-phase">–</div><div class="l">Phase</div></div>
+        <div class="box"><div class="v" id="k-combo">–</div><div class="l">Combo</div></div>
+        <div class="box"><div class="v" id="k-players">–</div><div class="l">Spieler</div></div>
+        <div class="box"><div class="v" id="k-kills">–</div><div class="l">Bosse ✕</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between">
+        <strong id="boss-name">Kein Boss</strong><span id="boss-hp" class="dim"></span>
+      </div>
+      <div class="bar boss"><span id="boss-bar" style="width:0%"></span></div>
+      <div id="boss-fx" style="margin-top:8px"></div>
+      <div style="margin-top:14px;display:flex;justify-content:space-between">
+        <strong>Festung</strong><span id="fort-hp" class="dim"></span>
+      </div>
+      <div class="bar fort"><span id="fort-bar" style="width:0%"></span></div>
+      <div id="team-fx" style="margin-top:8px"></div>
+    </div>
+    <div class="panel">
+      <h2 style="font-size:15px">Top-Spieler</h2>
+      <table><thead><tr><th>#</th><th>Name</th><th>Klasse</th><th>Lvl</th><th>Schaden</th></tr></thead>
+        <tbody id="top-body"></tbody></table>
+    </div>
+  </div>
+  <div class="panel">
+    <h2 style="font-size:15px">Event-Log</h2>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+function tag(id, cls){ return '<span class="tag '+cls+'">'+id+'</span>'; }
+function render(s){
+  if(!s.active){
+    document.getElementById('boss-name').textContent =
+      (s.result? 'Runde beendet: '+s.result : 'Keine aktive Runde');
+  }
+  document.getElementById('k-time').textContent    = s.time_remaining!=null? s.time_remaining+'s':'–';
+  document.getElementById('k-phase').textContent   = s.phase||'–';
+  document.getElementById('k-combo').textContent   = s.combo!=null? 'x'+s.combo:'–';
+  document.getElementById('k-players').textContent = s.players!=null? s.players:'–';
+  document.getElementById('k-kills').textContent   = s.bosses_defeated!=null? s.bosses_defeated:'–';
+  if(s.boss){
+    document.getElementById('boss-name').textContent = s.boss.name+' (T'+s.boss.tier+')';
+    document.getElementById('boss-hp').textContent = s.boss.hp+' / '+s.boss.hp_max;
+    document.getElementById('boss-bar').style.width = s.boss.hp_pct+'%';
+    document.getElementById('boss-fx').innerHTML =
+      (s.boss_buffs||[]).map(x=>tag(x,'buff')).join('') +
+      (s.boss_debuffs||[]).map(x=>tag(x,'debuff')).join('');
+  }
+  if(s.fortress_hp!=null){
+    document.getElementById('fort-hp').textContent = s.fortress_hp+' / '+s.fortress_hp_max;
+    document.getElementById('fort-bar').style.width = s.fortress_pct+'%';
+    document.getElementById('team-fx').innerHTML = (s.team_buffs||[]).map(x=>tag(x,'team')).join('');
+  }
+  document.getElementById('top-body').innerHTML = (s.top||[]).map((p,i)=>
+    '<tr><td>'+(i+1)+'</td><td>'+p.name+'</td><td>'+p.class+'</td><td>'+p.level+'</td><td>'+p.damage+'</td></tr>').join('');
+  document.getElementById('log').innerHTML = (s.log||[]).slice().reverse().map(l=>'▸ '+l).join('<br>');
+}
+render({{ snap|tojson }});
+const es = new EventSource("{{ url_for('routes.stream') }}");
+es.onmessage = e => render(JSON.parse(e.data));
+</script>
+{% endblock %}

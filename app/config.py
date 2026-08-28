@@ -57,6 +57,8 @@ class Config:
     # --- Dashboard ---
     dashboard_port: int
     dashboard_secret_key: str
+    dashboard_admin_user: str
+    dashboard_admin_password_hash: str
 
     # --- TikTok / Euler Stream (ab Phase 5) ---
     tiktok_unique_id: str
@@ -81,6 +83,8 @@ class Config:
             redis_url=_get_str("REDIS_URL", "redis://localhost:6379/0"),
             dashboard_port=_get_int("DASHBOARD_PORT", 8060),
             dashboard_secret_key=_get_str("DASHBOARD_SECRET_KEY", _DEFAULT_SECRET),
+            dashboard_admin_user=_get_str("DASHBOARD_ADMIN_USER", "admin"),
+            dashboard_admin_password_hash=_get_str("DASHBOARD_ADMIN_PASSWORD_HASH", ""),
             tiktok_unique_id=_get_str("TIKTOK_UNIQUE_ID", ""),
             euler_api_key=_get_str("EULER_API_KEY", ""),
         )

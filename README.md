@@ -143,6 +143,31 @@ Reverse-Engineering-Projekt, haengt am Euler-Stream-Sign-Server und kann bei
 TikTok-Protokollaenderungen brechen. Die Simulation (`game/simulation.py`) und
 `ScriptedEventSource` sind vollwertige Ersatzquellen.
 
+## Phase 6 — Flask-Admin-Dashboard (Port 8060)
+
+Login/Auth, Live-Daten via SSE, God-Mode.
+
+* `dashboard/runner.py` — `GameRunner`: kapselt Bus+Engine, tickt im Live-Modus in
+  einem Hintergrund-Thread (eigene asyncio-Loop) in Echtzeit, haelt Snapshot +
+  Event-Log. God-Mode-Aktionen sind thread-sicher.
+* `dashboard/__init__.py` — App-Factory: Flask-Login (Passwort gehasht, ein
+  Admin), CSRF (Flask-WTF), Rate-Limit (Flask-Limiter), sichere Session-Cookies.
+* `dashboard/routes.py` — `/` Live (SSE), `/players` `/bosses` `/gifts` `/rounds`
+  `/settings`, `/test` God-Mode.
+* Live-Updates via **Server-Sent Events** (`/stream`), kein Seitenreload.
+* God-Mode: Runde start/stop, Boss spawn/kill, Spieler erzeugen, XP geben, Gift
+  simulieren, Buff/Debuff anwenden — ohne echten TikTok-Traffic.
+
+### Starten
+
+```bash
+python -m dashboard          # Dev-Server auf Port 8060 (Autotick, Echtzeit-Runden)
+```
+
+Login: Benutzer `admin`, Dev-Passwort `admin` (in Prod `DASHBOARD_ADMIN_PASSWORD_HASH`
+setzen). Ästhetik: Terminal/Cyberpunk (Phosphor-Gruen/Neon-Cyan/Magenta, Orbitron +
+JetBrains Mono). In Prod SSE mit gevent-Worker + Limiter-Storage (Redis) betreiben.
+
 ## Struktur (waechst mit den Phasen)
 
 ```
@@ -174,8 +199,14 @@ tiktok/
   events.py          # Uebersetzung TikTokLive-Events -> interne Events
   source.py          # EventSource-Abstraktion + ScriptedEventSource
   listener.py        # TikTokListener mit Reconnect (TikTokLive 7.x)
+dashboard/
+  runner.py          # GameRunner: Engine + Live-Snapshot + Event-Log
+  auth.py            # Admin-Login, Passwort-Hashing
+  routes.py          # Live/SSE, Datenseiten, God-Mode
+  __init__.py        # App-Factory (Login/CSRF/Limiter)
+templates/           # base, login, live (SSE), table, test (God-Mode)
 alembic/             # Migrationen
 tests/               # pytest
 ```
 
-Spaetere Phasen ergaenzen `render/`, `dashboard/`.
+Spaetere Phasen ergaenzen `render/`.

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="panel" style="max-width:420px;margin:8vh auto">
+  <h2>▚ Zugang</h2>
+  <form method="post">
+    {{ form.hidden_tag() }}
+    <p><label>Benutzer</label><br>{{ form.username(size=32) }}</p>
+    <p><label>Passwort</label><br>{{ form.password(size=32) }}</p>
+    <button type="submit">Einloggen ▸</button>
+  </form>
+</div>
+{% endblock %}
